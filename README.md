@@ -32,7 +32,7 @@ Dropbox link): the whole book, or chapter by chapter. Scanned PDFs are read with
   than said ("this book…"); they're sent in the same conversation and the summary is revised. Speechless
   videos get frames straight away; carousels send their slides.
 - **Choice of AI per user** (`/models`): Codex (ChatGPT subscription) or Claude Code (Claude
-  subscription), or the Claude / OpenAI APIs with an API key, then a model. Default: Codex `gpt-6-sol`.
+  subscription), or the Claude / OpenAI APIs with an API key, then a model. By default the bot follows Codex’s model catalog.
 - **Live status with ETA** while it works; per-step timings under the result.
 - **Multi-user with admin approval**: `/start` sends the admin an Allow / Deny request.
 - **Books and documents**: PDF, EPUB, DOCX, TXT, uploaded (up to 20 MB) or as a Google Drive / Dropbox
@@ -252,7 +252,7 @@ The database migrates itself on start.
 | `TELEGRAM_BOT_TOKEN` | – | Bot token (required). |
 | `ADMIN_USER_IDS` | – | Comma-separated admin user ids. Empty = setup mode. |
 | `LLM_BACKEND` | `codex` | Default provider: `codex`, `claude-code`, `api` (Claude) or `openai-api`. |
-| `CODEX_MODEL` | – (`.env.example`: `gpt-6-sol`) | Default Codex model (empty = Codex's own default). |
+| `CODEX_MODEL` | Empty | Pin the Codex model. When empty, the bot uses the first image-capable model in Codex’s local picker order. |
 | `CODEX_EFFORT` / `CLAUDE_EFFORT` | `medium` | Reasoning effort. |
 | `CODEX_STALL_SEC` | `150` | A Codex call that prints nothing this long (seconds) is hung at OpenAI: it's ended and retried once. Big requests (book chunks) get three times their usual duration if that's longer. `0` turns it off. |
 | `CLAUDE_CODE_MODEL` / `CLAUDE_MODEL` | `claude-opus-5-5` | Default model for Claude Code / the API. |

@@ -389,11 +389,15 @@ def ask(backend: str | None, model: str | None, system: str, text: str, schema: 
 def default_model(backend: str | None = None) -> str:
     """Returns the model that runs when nobody picked one.
 
-    That's the configured one, else the last one the backend reported using (Codex's own default isn't
-    known until it has answered once). May be "" before the first run.
+    Uses the configured model first, then Codex's catalog if applicable, then the last reported
+    default. May be "" before the first run.
     """
     from . import stats
     backend = _backend(backend)
+    if backend == "codex" and not config.CODEX_MODEL:
+        models = _codex_models()
+        if models:
+            return models[0]["id"]
     return ({"codex": config.CODEX_MODEL, "claude-code": config.CLAUDE_CODE_MODEL,
              "api": config.CLAUDE_MODEL, "openai-api": config.OPENAI_MODEL}.get(backend)
             or stats.recall(f"model:{backend}"))
@@ -401,6 +405,21 @@ def default_model(backend: str | None = None) -> str:
 
 _API_MODELS_TTL = 300  # seconds: the API model lists change rarely, and /models shouldn't wait on them each tap
 _api_models_cache: dict[str, tuple[float, list[dict]]] = {}
+
+
+def _codex_models() -> list[dict]:
+    """Reads the bot's Codex catalog in picker order."""
+    try:
+        data = json.loads((config.CODEX_HOME / "models_cache.json").read_text())
+    except (OSError, ValueError):
+        return []
+    # Codex defaults to the first model shown in its picker after sorting by priority.
+    # The bot also needs image input for thumbnails and frames.
+    models = [m for m in data.get("models", []) if m.get("visibility") == "list"
+              and "image" in (m.get("input_modalities") or ["image"])]
+    models.sort(key=lambda m: m.get("priority", 99))
+    return [{"id": m["slug"], "name": m.get("display_name") or m["slug"],
+             "description": m.get("description") or ""} for m in models]
 
 
 def list_models(backend: str | None = None) -> list[dict]:
@@ -414,19 +433,7 @@ def list_models(backend: str | None = None) -> list[dict]:
     """
     backend = _backend(backend)
     if backend == "codex":
-        # Codex keeps OpenAI's model list in its home dir and refreshes it during runs, so new GPT models show
-        # up here without code changes.
-        try:
-            data = json.loads((config.CODEX_HOME / "models_cache.json").read_text())
-        except (OSError, ValueError):
-            return [{"id": config.CODEX_MODEL or default_model("codex"), "name": "", "description": ""}]
-        # Only what Codex itself offers ("hide" = internal models like codex-auto-review), and only models
-        # that accept images, since every request carries at least the thumbnail.
-        models = [m for m in data.get("models", []) if m.get("visibility") == "list"
-                  and "image" in (m.get("input_modalities") or ["image"])]
-        models.sort(key=lambda m: m.get("priority", 99))
-        return [{"id": m["slug"], "name": m.get("display_name") or m["slug"],
-                 "description": m.get("description") or ""} for m in models]
+        return _codex_models() or [{"id": default_model("codex"), "name": "", "description": ""}]
     if backend == "claude-code":
         return CLAUDE_CODE_MODELS
     cached = _api_models_cache.get(backend)

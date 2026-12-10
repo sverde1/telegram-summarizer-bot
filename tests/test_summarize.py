@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from summarizer import config, netjail, summarize
+from summarizer import config, netjail, stats, summarize
 
 from helpers import SUMMARY
 
@@ -41,6 +41,23 @@ def test_available_backends(codex_home, monkeypatch):
 
 def test_codex_model_list_follows_codex(codex_home):
     assert [m["id"] for m in summarize.list_models("codex")] == ["gpt-a"]
+
+
+def test_codex_default_follows_catalog_refresh(codex_home, monkeypatch):
+    """A refreshed catalog supersedes the last model used, while a pin takes precedence."""
+    monkeypatch.setattr(config, "CODEX_MODEL", "")
+    stats.remember("model:codex", "gpt-old")
+    assert summarize.default_model("codex") == "gpt-a"
+
+    cache = codex_home / "models_cache.json"
+    catalog = json.loads(cache.read_text())
+    catalog["models"].append({"slug": "gpt-new", "visibility": "list", "priority": 0,
+                              "input_modalities": ["text", "image"]})
+    cache.write_text(json.dumps(catalog))
+    assert summarize.default_model("codex") == "gpt-new"
+
+    monkeypatch.setattr(config, "CODEX_MODEL", "gpt-pinned")
+    assert summarize.default_model("codex") == "gpt-pinned"
 
 
 def test_labels_and_defaults():
