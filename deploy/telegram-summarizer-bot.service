@@ -12,7 +12,9 @@ Wants=network-online.target
 [Service]
 WorkingDirectory=%h/scripts/telegram-summarizer-bot
 ExecStart=%h/scripts/telegram-summarizer-bot/.venv/bin/python bot.py
-Restart=on-failure
+# always, not on-failure: a stray SIGTERM (e.g. another script's `pkill -f t.py`, which matches bot.py) makes
+# the bot exit cleanly, and on-failure would leave it off. `systemctl --user stop` still keeps it stopped.
+Restart=always
 RestartSec=10
 Environment=PYTHONUNBUFFERED=1
 # Files the bot creates are private to its user (the code sets the same umask; this covers child processes

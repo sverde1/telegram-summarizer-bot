@@ -39,3 +39,9 @@ def test_thread_pools_come_from_proc_pool():
     bad = [p.name for p in sorted((ROOT / "summarizer").glob("*.py")) + TGBOT + [ROOT / "bot.py"]
            if p.name != "proc.py" and "ThreadPoolExecutor(" in p.read_text()]
     assert not bad
+
+
+def test_service_restarts_after_a_clean_exit():
+    # A stray SIGTERM makes the bot exit with status 0, which Restart=on-failure would leave stopped.
+    unit = (ROOT / "deploy" / "telegram-summarizer-bot.service").read_text().splitlines()
+    assert [line for line in unit if line.startswith("Restart=")] == ["Restart=always"]
