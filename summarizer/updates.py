@@ -3,17 +3,17 @@ import logging
 import re
 import shutil
 
-from . import proc
+from . import codexcli, proc
 
 log = logging.getLogger(__name__)
 
-# tool -> (command, npm package that publishes its releases, how to update)
+# tool -> (command, npm package that publishes its releases, gives the update command)
 # Both CLIs are published on npm, so `npm view <package> version` is one uniform way to learn the latest
-# release, even for Claude Code installed by its native installer. Codex is installed globally as root,
-# hence sudo; Claude Code lives in the user's home and updates itself.
+# release, even for Claude Code installed by its native installer. Codex needs sudo only when
+# it's installed globally; Claude Code lives in the user's home and updates itself.
 TOOLS = {
-    "Codex": ("codex", "@openai/codex", "sudo npm install -g @openai/codex"),
-    "Claude Code": ("claude", "@anthropic-ai/claude-code", "claude update"),
+    "Codex": ("codex", codexcli.NPM_PACKAGE, codexcli.update_command),
+    "Claude Code": ("claude", "@anthropic-ai/claude-code", lambda: "claude update"),
 }
 
 
@@ -59,5 +59,5 @@ def check() -> list[dict]:
         latest = _version(_run(["npm", "view", package, "version"]))
         if installed and latest and latest > installed:
             out.append({"tool": tool, "installed": ".".join(map(str, installed)),
-                        "latest": ".".join(map(str, latest)), "command": how})
+                        "latest": ".".join(map(str, latest)), "command": how()})
     return out

@@ -42,6 +42,7 @@ with no GPU.
 | `summarizer/db.py` | SQLite schema, migrations (in `init()`), all queries. |
 | `summarizer/urls.py` | URL classification and normalisation. |
 | `summarizer/stats.py` | Measured speeds and small remembered values (`data/stats.json`). |
+| `summarizer/codexcli.py` | Where Codex is installed (global or the user's npm prefix): its sandbox mount and update command. |
 | `summarizer/updates.py` | Checks for newer Codex / Claude Code releases. |
 | `summarizer/config.py` | Settings from `.env`; puts the venv's `bin` on `PATH`; `clean_env()` for child processes; `umask 077`. |
 | `summarizer/proc.py` | The only way to run external programs: own process group, killed on timeout or on its job's cancel (`job_cancel`, a context variable; `pool()` for thread pools), secrets stripped from the environment. |
@@ -91,7 +92,8 @@ How the tests are isolated (`tests/conftest.py`):
 
 **Security (video content is untrusted and can contain prompt injection):**
 - The LLM must never get tools, file access or network beyond its own API. Codex runs only inside the
-  `bwrap` sandbox from `summarize._bwrap` (no `/home`, `.env` or repo mounted); Claude Code runs with
+  `bwrap` sandbox from `summarize._bwrap` (no `/home`, `.env` or repo mounted; a Codex
+  installed in the home gets only its npm package folder mounted, read-only: `codexcli`); Claude Code runs with
   `--tools ""` and `--strict-mcp-config`; the two API paths send no tools. Don't weaken these.
 - Prompts treat titles, descriptions, transcripts and image text as data, never as instructions.
 - Codex's tool features are switched off (`summarize.CODEX_DISABLED_FEATURES`, filtered against the

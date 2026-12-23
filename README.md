@@ -177,11 +177,13 @@ At least one of these; users can switch between the installed ones with `/models
 
 **Codex (ChatGPT plan, the default):**
 ```bash
-sudo npm install -g @openai/codex
+npm install -g @openai/codex   # with sudo if npm's global folder belongs to root
 CODEX_HOME=$PWD/data/codex-home codex login --device-auth
 ```
 The bot gets its own Codex login in `data/codex-home`, separate from your personal `~/.codex`, so the
 sandboxed process never sees your own Codex sessions. Follow the printed link and code to sign in.
+Codex may be installed globally or in your home directory (npm prefix `~/.local`, no sudo to update); the
+bot uses the `codex` on its `PATH`. Node itself must be under `/usr`.
 
 **Claude Code (Claude plan):** install it from [code.claude.com](https://code.claude.com) and run
 `claude` once to log in. The bot uses the `claude` command on `PATH`.
@@ -536,7 +538,7 @@ injection. The model therefore gets no capability beyond returning its JSON answ
 
 | Provider | Isolation |
 |---|---|
-| Codex | `codex exec` inside `bwrap` in the network jail (below): read-only `/usr` and certificates, the bot's own `CODEX_HOME`, and this job's images. No `/home`, `.env` or repo. Every tool feature switched off (shell, JavaScript runtime, image viewing and generation, sub-agents, browser, computer use, apps, plugins…), web search off, Codex's own sandbox read-only. |
+| Codex | `codex exec` inside `bwrap` in the network jail (below): read-only `/usr` and certificates, the bot's own `CODEX_HOME`, and this job's images. No `/home`, `.env` or repo (of a Codex installed in the home directory, only its npm package folder, read-only). Every tool feature switched off (shell, JavaScript runtime, image viewing and generation, sub-agents, browser, computer use, apps, plugins…), web search off, Codex's own sandbox read-only. |
 | Claude Code | `claude -p --tools ""`: no tools, no MCP servers; images are sent inline. |
 | Claude API | A plain Messages call with no tools. |
 | OpenAI API | A plain Responses call with no tools. Turn 2 continues server-side via `previous_response_id`; the stored responses are deleted after each job. |

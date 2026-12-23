@@ -7,7 +7,7 @@ Turn 2 (only if needed): the requested frames, in the same conversation -> revis
 
 Backends (LLM_BACKEND):
   codex        OpenAI Codex CLI on your ChatGPT subscription. Runs inside a bubblewrap sandbox that can
-               only see system libraries, its own login dir and this job's images: no home dir, no .env.
+               only see system libraries, Codex itself, its own login dir and this job's images: no home dir, no .env.
                Turn 2 is `codex exec resume <session>`.
   claude-code  Claude Code CLI on your Claude subscription, with every tool disabled; images are sent
                inline, so the model never touches the file system. Turn 2 is `--resume <session>`.
@@ -28,7 +28,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import config, netjail, proc, stats
+from . import codexcli, config, netjail, proc, stats
 
 log = logging.getLogger(__name__)
 
@@ -654,7 +654,8 @@ def _bwrap(job: Path) -> list[str]:
 
     Codex has shell, browser and other tools that can't all be switched off reliably, and video content
     can contain prompt injection, so the isolation is enforced by the OS instead: the process sees only
-    what is mounted here. Notably absent: /home (so no .env, repo or ~/.codex) and the rest of /etc.
+    what is mounted here. Notably absent: /home (so no .env, repo or ~/.codex; of a Codex installed there,
+    only its package folder is mounted, read-only, under /opt) and the rest of /etc.
 
     Args:
         job: Temp dir with "in" (prompt files, images; read-only) and "out" (answer; writable).
@@ -664,12 +665,17 @@ def _bwrap(job: Path) -> list[str]:
         codex command.
 
     Raises:
-        SummaryError: The network jail doesn't work here (and NETJAIL isn't off).
+        SummaryError: Codex isn't installed where the sandbox can use it, or the network jail doesn't work
+            here (and NETJAIL isn't off).
     """
+    try:
+        codex = codexcli.sandbox_args()
+    except codexcli.NotFound as e:
+        raise SummaryError(AI_FAILED, detail=str(e))
     args = [
         # A new session, so Codex can't signal the bot's terminal/process group.
         "--new-session",
-        # System binaries and libraries (node and the codex package live under /usr), read-only.
+        # System binaries and libraries (node lives under /usr), read-only.
         "--ro-bind", "/usr", "/usr",
         "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
         # TLS certificates and name resolution: the minimum to call the API (the jail brings its own
@@ -686,7 +692,7 @@ def _bwrap(job: Path) -> list[str]:
         "--bind", str(job / "out"), "/job/out",
         "--chdir", "/job/in",
         # No inherited environment, so no tokens or keys from the bot's process leak in.
-        "--clearenv", "--setenv", "PATH", "/usr/local/bin:/usr/bin", "--setenv", "HOME", "/tmp",
+        "--clearenv", *codex, "--setenv", "HOME", "/tmp",
         "--setenv", "CODEX_HOME", "/codex-home", "--setenv", "LANG", "C.UTF-8",
     ]
     if not config.NETJAIL:  # the owner's knowing choice: Codex shares this machine's network

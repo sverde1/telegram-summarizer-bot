@@ -55,7 +55,7 @@ import access  # noqa: E402
 from helpers import SUMMARY, FakeConversation, meta  # noqa: E402
 import bot  # noqa: E402
 from tgbot import state  # noqa: E402
-from summarizer import db, media, stats, summarize  # noqa: E402
+from summarizer import codexcli, db, media, stats, summarize  # noqa: E402
 from telegram import File as telegram_File  # noqa: E402  (after PTB_TIMEDELTA is set)
 
 ADMIN_ID = 1
@@ -97,6 +97,9 @@ def fresh_state(tmp_path, monkeypatch, request):
     monkeypatch.setattr(ocr, "_cuda_ok", None)
     monkeypatch.setattr(tts, "_ready", False)  # voice messages off unless a test turns them on
     monkeypatch.setattr(tts, "_cuda_ok", None)
+    # Pretend Codex is installed globally, whatever this machine has.
+    if not request.node.get_closest_marker("real_codex_lookup"):
+        monkeypatch.setattr(codexcli, "sandbox_args", lambda: ["--setenv", "PATH", "/usr/local/bin:/usr/bin"])
     # Pretend the installed Codex knows every feature we disable (asking it would spawn codex).
     monkeypatch.setattr(summarize, "_codex_known_features", set(summarize.CODEX_DISABLED_FEATURES))
 

@@ -8,4 +8,5 @@ asyncio_mode = "auto"
 markers = [
     "slow: real ffmpeg/Whisper work that takes more than a second",
     "network: needs the internet (downloads, Telegram, LLM calls); lifts the network block",
+    "real_codex_lookup: uses the real search for the Codex install instead of a pretend global one",
 ]
